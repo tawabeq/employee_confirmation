@@ -12,25 +12,28 @@
     p { font-size:15px; line-height:1.8; margin:0 0 20px; color:#4a5b63; }
     .req { font-weight:bold; color:#1f2d35; }
     button { width:100%; padding:14px; border:none; border-radius:10px; font-size:16px; font-weight:bold; color:#fff; cursor:pointer; font-family:inherit; }
+    button:disabled { opacity:0.6; cursor:not-allowed; }
     .approve { background:#2f4858; }
     .reject { background:#8a4b4b; }
     .error { display:none; color:#8a4b4b; }
+    .status { display:none; margin-top:14px; font-size:14px; color:#5f7077; }
   </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="card">
+  <div class="card" id="card">
     <h1 id="title">تأكيد القرار</h1>
     <p>رقم الطلب: <span class="req" id="req" dir="ltr"></span></p>
     <p id="question"></p>
 
-    <form id="form" method="POST" action="https://tawabeq.app.n8n.cloud/webhook-test/maintenance-decision">
+    <form id="form" method="POST" action="https://tawabeq.app.n8n.cloud/webhook/maintenance-decision">
       <input type="hidden" name="req" id="fReq">
       <input type="hidden" name="token" id="fToken">
       <input type="hidden" name="decision" id="fDecision">
       <button type="submit" id="submitBtn">تأكيد</button>
     </form>
 
+    <p class="status" id="status">جاري تسجيل القرار...</p>
     <p class="error" id="error">الرابط غير مكتمل. يرجى فتح الرابط من الرسالة الأصلية.</p>
   </div>
 </div>
@@ -40,9 +43,11 @@
   const req = p.get('req') || '';
   const token = p.get('token') || '';
   const decision = p.get('decision') || '';
+  const form = document.getElementById('form');
+  const btn = document.getElementById('submitBtn');
 
   if (!req || !token || !['approve', 'reject'].includes(decision)) {
-    document.getElementById('form').style.display = 'none';
+    form.style.display = 'none';
     document.getElementById('error').style.display = 'block';
     document.getElementById('title').textContent = 'رابط غير صالح';
   } else {
@@ -55,10 +60,43 @@
     document.getElementById('fReq').value = req;
     document.getElementById('fToken').value = token;
     document.getElementById('fDecision').value = decision;
-    const btn = document.getElementById('submitBtn');
     btn.textContent = approve ? 'تأكيد الموافقة' : 'تأكيد الرفض';
     btn.className = approve ? 'approve' : 'reject';
   }
+
+  // Submit in the background, then replace this page with n8n's result page.
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    btn.disabled = true;
+    btn.textContent = 'جاري الإرسال...';
+    document.getElementById('status').style.display = 'block';
+
+    try {
+      const res = await fetch(form.action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(new FormData(form)).toString()
+      });
+      const html = await res.text();
+
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+
+      // Replace the page with the result HTML returned by n8n.
+      document.open();
+      document.write(html);
+      document.close();
+
+      // Works only if the tab was opened by a script; browsers ignore it otherwise.
+      window.close();
+    } catch (err) {
+      document.getElementById('status').style.display = 'none';
+      const errBox = document.getElementById('error');
+      errBox.textContent = 'تعذر تسجيل القرار، يرجى المحاولة مرة أخرى.';
+      errBox.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = decision === 'approve' ? 'تأكيد الموافقة' : 'تأكيد الرفض';
+    }
+  });
 </script>
 </body>
 </html>
