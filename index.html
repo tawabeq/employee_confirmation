@@ -1,81 +1,141 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" id="html">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>تأكيد القرار</title>
+  <title>Tawabeq</title>
   <style>
-    body { margin:0; background:#f5f4f1; font-family:'IBM Plex Sans Arabic',Tajawal,Tahoma,Arial,sans-serif; direction:rtl; color:#2f3d44; }
-    .wrap { max-width:480px; margin:40px auto; padding:0 16px; }
-    .card { background:#fff; border:1px solid #e1e3df; border-radius:16px; padding:28px; text-align:center; }
-    h1 { font-size:22px; margin:0 0 12px; color:#2f4858; }
-    p { font-size:15px; line-height:1.8; margin:0 0 20px; color:#4a5b63; }
+    html, body { height:100%; margin:0; }
+    body {
+      background:#f5f4f1;
+      font-family:'IBM Plex Sans Arabic', Tajawal, Tahoma, Arial, sans-serif;
+      color:#2f3d44;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:100vh;
+      padding:16px;
+      box-sizing:border-box;
+    }
+    .card {
+      width:100%;
+      max-width:440px;
+      background:#fff;
+      border:1px solid #e1e3df;
+      border-radius:16px;
+      padding:28px;
+      text-align:center;
+      box-sizing:border-box;
+    }
+    h1 { font-size:22px; margin:0 0 14px; color:#2f4858; }
+    p { font-size:15px; line-height:1.8; margin:0 0 18px; color:#4a5b63; }
     .req { font-weight:bold; color:#1f2d35; }
-    button { width:100%; padding:14px; border:none; border-radius:10px; font-size:16px; font-weight:bold; color:#fff; cursor:pointer; font-family:inherit; }
+    button {
+      width:100%;
+      padding:14px;
+      border:none;
+      border-radius:10px;
+      font-size:16px;
+      font-weight:bold;
+      color:#fff;
+      cursor:pointer;
+      font-family:inherit;
+    }
     button:disabled { opacity:0.6; cursor:not-allowed; }
     .approve { background:#2f4858; }
     .reject { background:#8a4b4b; }
-    .error { display:none; color:#8a4b4b; }
-    .status { display:none; margin-top:14px; font-size:14px; color:#5f7077; }
+    .status { display:none; font-size:14px; color:#5f7077; margin-top:14px; }
+    .error { display:none; font-size:14px; color:#8a4b4b; margin-top:14px; }
   </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="card" id="card">
-    <h1 id="title">تأكيد القرار</h1>
-    <p>رقم الطلب: <span class="req" id="req" dir="ltr"></span></p>
-    <p id="question"></p>
+<div class="card">
+  <h1 id="title"></h1>
+  <p><span id="reqLabel"></span> <span class="req" id="req" dir="ltr"></span></p>
+  <p id="question"></p>
 
-    <form id="form" method="POST" action="https://tawabeq.app.n8n.cloud/webhook-test/maintenance-decision">
-      <input type="hidden" name="req" id="fReq">
-      <input type="hidden" name="token" id="fToken">
-      <input type="hidden" name="decision" id="fDecision">
-      <button type="submit" id="submitBtn">تأكيد</button>
-    </form>
+  <form id="form" method="POST" action="https://tawabeq.app.n8n.cloud/webhook/maintenance-decision">
+    <button type="submit" id="submitBtn"></button>
+  </form>
 
-    <p class="status" id="status">جاري تسجيل القرار...</p>
-    <p class="error" id="error">الرابط غير مكتمل. يرجى فتح الرابط من الرسالة الأصلية.</p>
-  </div>
+  <p class="status" id="status"></p>
+  <p class="error" id="error"></p>
 </div>
 
 <script>
+  const T = {
+    ar: {
+      dir: 'rtl',
+      reqLabel: 'رقم الطلب:',
+      approveTitle: 'تأكيد الموافقة على الطلب',
+      rejectTitle: 'تأكيد رفض الطلب',
+      approveQ: 'هل تريد الموافقة على هذا الطلب؟ سيتم إبلاغ العميل.',
+      rejectQ: 'هل تريد رفض هذا الطلب؟ سيتم إبلاغ العميل.',
+      approveBtn: 'تأكيد الموافقة',
+      rejectBtn: 'تأكيد الرفض',
+      sending: 'جاري تسجيل القرار...',
+      invalid: 'رابط غير صالح',
+      incomplete: 'الرابط غير مكتمل. يرجى فتح الرابط من الرسالة الأصلية.',
+      failed: 'تعذر تسجيل القرار، يرجى المحاولة مرة أخرى.'
+    },
+    en: {
+      dir: 'ltr',
+      reqLabel: 'Request number:',
+      approveTitle: 'Confirm approval',
+      rejectTitle: 'Confirm rejection',
+      approveQ: 'Do you want to approve this request? The customer will be notified.',
+      rejectQ: 'Do you want to reject this request? The customer will be notified.',
+      approveBtn: 'Confirm approval',
+      rejectBtn: 'Confirm rejection',
+      sending: 'Recording your decision...',
+      invalid: 'Invalid link',
+      incomplete: 'The link is incomplete. Please open the link from the original email.',
+      failed: 'Could not record the decision. Please try again.'
+    }
+  };
+
   const p = new URLSearchParams(window.location.search);
   const req = p.get('req') || '';
-  const token = p.get('token') || '';
   const decision = p.get('decision') || '';
+  const lang = (p.get('language') || 'ar').toLowerCase() === 'en' ? 'en' : 'ar';
+  const t = T[lang];
+
   const form = document.getElementById('form');
   const btn = document.getElementById('submitBtn');
+  const titleEl = document.getElementById('title');
+  const errorEl = document.getElementById('error');
 
-  if (!req || !token || !['approve', 'reject'].includes(decision)) {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = t.dir;
+  document.getElementById('reqLabel').textContent = t.reqLabel;
+
+  const valid = req && ['approve', 'reject'].includes(decision);
+
+  if (!valid) {
     form.style.display = 'none';
-    document.getElementById('error').style.display = 'block';
-    document.getElementById('title').textContent = 'رابط غير صالح';
+    titleEl.textContent = t.invalid;
+    errorEl.textContent = t.incomplete;
+    errorEl.style.display = 'block';
   } else {
     const approve = decision === 'approve';
     document.getElementById('req').textContent = req;
-    document.getElementById('title').textContent = approve ? 'تأكيد الموافقة على الطلب' : 'تأكيد رفض الطلب';
-    document.getElementById('question').textContent = approve
-      ? 'هل تريد الموافقة على هذا الطلب؟ سيتم إبلاغ العميل.'
-      : 'هل تريد رفض هذا الطلب؟ سيتم إبلاغ العميل.';
-    document.getElementById('fReq').value = req;
-    document.getElementById('fToken').value = token;
-    document.getElementById('fDecision').value = decision;
-    btn.textContent = approve ? 'تأكيد الموافقة' : 'تأكيد الرفض';
+    titleEl.textContent = approve ? t.approveTitle : t.rejectTitle;
+    document.getElementById('question').textContent = approve ? t.approveQ : t.rejectQ;
+    btn.textContent = approve ? t.approveBtn : t.rejectBtn;
     btn.className = approve ? 'approve' : 'reject';
   }
 
-  // Submit in the background. No result page is shown: on success the tab closes.
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     btn.disabled = true;
-    btn.textContent = 'جاري الإرسال...';
-    document.getElementById('status').style.display = 'block';
+    btn.textContent = t.sending;
+    document.getElementById('status').style.display = 'none';
+    errorEl.style.display = 'none';
 
     try {
       const res = await fetch(form.action, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(new FormData(form)).toString()
+        body: new URLSearchParams({ req: req, decision: decision, language: lang })
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
 
@@ -83,12 +143,10 @@
       document.body.innerHTML = '';
       window.close();
     } catch (err) {
-      document.getElementById('status').style.display = 'none';
-      const errBox = document.getElementById('error');
-      errBox.textContent = 'تعذر تسجيل القرار، يرجى المحاولة مرة أخرى.';
-      errBox.style.display = 'block';
+      errorEl.textContent = t.failed;
+      errorEl.style.display = 'block';
       btn.disabled = false;
-      btn.textContent = decision === 'approve' ? 'تأكيد الموافقة' : 'تأكيد الرفض';
+      btn.textContent = decision === 'approve' ? t.approveBtn : t.rejectBtn;
     }
   });
 </script>
