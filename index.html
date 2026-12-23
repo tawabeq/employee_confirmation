@@ -64,7 +64,7 @@
     btn.className = approve ? 'approve' : 'reject';
   }
 
-  // Submit in the background, then replace this page with n8n's result page.
+  // Submit in the background. No result page is shown: on success the tab closes.
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     btn.disabled = true;
@@ -77,16 +77,10 @@
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams(new FormData(form)).toString()
       });
-      const html = await res.text();
-
       if (!res.ok) throw new Error('HTTP ' + res.status);
 
-      // Replace the page with the result HTML returned by n8n.
-      document.open();
-      document.write(html);
-      document.close();
-
-      // Works only if the tab was opened by a script; browsers ignore it otherwise.
+      // Clear the page so nothing is left on screen, then try to close the tab.
+      document.body.innerHTML = '';
       window.close();
     } catch (err) {
       document.getElementById('status').style.display = 'none';
